@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import axios, { AxiosError, AxiosHeaders } from 'axios';
 import { WinixClient, RateLimitError, NoDataError, UpstreamUnavailableError } from '../src';
+import { WINIX_APP } from '../src/winix-app';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -110,6 +111,22 @@ describe('WinixClient', () => {
       expect(calledUrl).toBe(
         `https://us.api.winix-iot.com/common/control/devices/${DEVICE_ID}/${IDENTITY_ID}/${expectedSegment}`,
       );
+    });
+  });
+
+  describe('request headers', () => {
+    const sentUserAgent = () => mockedAxiosGet.mock.calls[0][1]?.headers?.['User-Agent'];
+
+    it('sends the Winix app User-Agent on status reads', async () => {
+      mockedAxiosGet.mockResolvedValue(mockStatusResponse);
+      await client.getDeviceStatus(DEVICE_ID);
+      expect(sentUserAgent()).toBe(WINIX_APP.userAgent);
+    });
+
+    it('sends the Winix app User-Agent on control writes', async () => {
+      mockedAxiosGet.mockResolvedValue(mockSetResponse);
+      await client.setPower(DEVICE_ID, '1' as any);
+      expect(sentUserAgent()).toBe(WINIX_APP.userAgent);
     });
   });
 
