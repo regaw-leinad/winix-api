@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import axios from 'axios';
 import { mobilePost, encrypt } from '../src/account/winix-crypto';
+import { WINIX_APP } from '../src/winix-app';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -43,6 +44,16 @@ describe('mobilePost', () => {
   it('throws when HTTP 200 but server resultCode is not 200', async () => {
     mockedPost.mockResolvedValue(encryptedResponse(200, { resultCode: '403', resultMessage: 'invalid access token' }));
     await expect(mobilePost(URL, {})).rejects.toThrow(/resultCode=403.*invalid access token/);
+  });
+
+  it('sends the Winix app User-Agent alongside the octet-stream headers', async () => {
+    mockedPost.mockResolvedValue(encryptedResponse(200, { resultCode: '200', resultMessage: 'ok' }));
+    await mobilePost(URL, {});
+    expect(mockedPost.mock.calls[0][2]?.headers).toMatchObject({
+      'User-Agent': WINIX_APP.userAgent,
+      'Content-Type': 'application/octet-stream',
+      'Accept': 'application/octet-stream',
+    });
   });
 
   it('throws on empty response body', async () => {

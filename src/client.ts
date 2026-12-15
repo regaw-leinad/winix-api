@@ -2,9 +2,10 @@ import {
   Airflow, AirQuality, Attribute, AttributeValue, Brightness, ChildLock,
   DeviceCapabilities, DeviceStatus, Mode, Plasmawave, PollutionLamp, Power, Timer, UV,
 } from './device';
-import { SetAttributeResponse, StatusAttributes, StatusBody, StatusResponse } from './response';
+import { DeviceApiResponse, SetAttributeResponse, StatusAttributes, StatusResponse } from './response';
 import { getErrorMessage, isResponseError, NoDataError, RateLimitError, UpstreamUnavailableError } from './error';
-import axios, { AxiosResponse, isAxiosError } from 'axios';
+import { AxiosResponse, isAxiosError } from 'axios';
+import { httpGet } from './http';
 
 const DEFAULT_COOLDOWN_MS = 60_000;
 
@@ -246,40 +247,14 @@ export class WinixClient {
 
   private async getDeviceStatusAttributes(deviceId: string): Promise<StatusAttributes> {
     return this.execute(async () => {
-      const url: string = this.getDeviceStatusUrl(deviceId);
+      const { headers, body } = await this.request<StatusResponse>(this.getDeviceStatusUrl(deviceId));
 
-      let result: AxiosResponse<StatusResponse>;
-      try {
-        result = await axios.get<StatusResponse>(url);
-      } catch (e: unknown) {
-        if (!isAxiosError(e)) {
-          throw e;
-        }
-        if (e.response?.status === 403 || e.response?.status === 429) {
-          throw new RateLimitError();
-        }
-        if (!e.response) {
-          throw new UpstreamUnavailableError(e.code ?? e.message);
-        }
-        if (e.response.status >= 500) {
-          throw new UpstreamUnavailableError(`HTTP ${e.response.status}`);
-        }
-        throw e;
-      }
-
-      const resultMessage: string | undefined = result.data?.headers?.resultMessage;
-      const body: StatusBody | undefined = result.data?.body;
-
-      if (typeof resultMessage !== 'string') {
-        throw new UpstreamUnavailableError('malformed response (missing headers.resultMessage)');
-      }
-
-      if (resultMessage === 'no data' || !body || isEmpty(body) || isEmpty(body.data)) {
+      if (headers.resultMessage === 'no data' || !body || isEmpty(body) || isEmpty(body.data)) {
         throw new NoDataError();
       }
 
-      if (isResponseError(resultMessage)) {
-        throw new Error(getErrorMessage(resultMessage));
+      if (isResponseError(headers.resultMessage)) {
+        throw new Error(getErrorMessage(headers.resultMessage));
       }
 
       return body.data[0].attributes;
@@ -293,39 +268,29 @@ export class WinixClient {
 
   private async setDeviceAttribute(deviceId: string, attribute: Attribute, value: AttributeValue): Promise<AttributeValue> {
     return this.execute(async () => {
-      const url: string = this.getSetAttributeUrl(deviceId, attribute, value);
+      const { headers } = await this.request<SetAttributeResponse>(this.getSetAttributeUrl(deviceId, attribute, value));
 
-      let result: AxiosResponse<SetAttributeResponse>;
-      try {
-        result = await axios.get<SetAttributeResponse>(url);
-      } catch (e: unknown) {
-        if (!isAxiosError(e)) {
-          throw e;
-        }
-        if (e.response?.status === 403 || e.response?.status === 429) {
-          throw new RateLimitError();
-        }
-        if (!e.response) {
-          throw new UpstreamUnavailableError(e.code ?? e.message);
-        }
-        if (e.response.status >= 500) {
-          throw new UpstreamUnavailableError(`HTTP ${e.response.status}`);
-        }
-        throw e;
-      }
-
-      const resultMessage: string | undefined = result.data?.headers?.resultMessage;
-
-      if (typeof resultMessage !== 'string') {
-        throw new UpstreamUnavailableError('malformed response (missing headers.resultMessage)');
-      }
-
-      if (isResponseError(resultMessage)) {
-        throw new Error(getErrorMessage(resultMessage));
+      if (isResponseError(headers.resultMessage)) {
+        throw new Error(getErrorMessage(headers.resultMessage));
       }
 
       return value;
     });
+  }
+
+  private async request<T extends DeviceApiResponse<unknown>>(url: string): Promise<T> {
+    let result: AxiosResponse<T>;
+    try {
+      result = await httpGet<T>(url);
+    } catch (e: unknown) {
+      throw toWinixError(e);
+    }
+
+    if (typeof result.data?.headers?.resultMessage !== 'string') {
+      throw new UpstreamUnavailableError('malformed response (missing headers.resultMessage)');
+    }
+
+    return result.data;
   }
 
   private getDeviceStatusUrl(deviceId: string): string {
@@ -353,3 +318,19 @@ export class WinixClient {
 }
 
 const isEmpty = (data: object | string): boolean => Object.keys(data).length === 0;
+
+function toWinixError(e: unknown): unknown {
+  if (!isAxiosError(e)) {
+    return e;
+  }
+  if (e.response?.status === 403 || e.response?.status === 429) {
+    return new RateLimitError();
+  }
+  if (!e.response) {
+    return new UpstreamUnavailableError(e.code ?? e.message);
+  }
+  if (e.response.status >= 500) {
+    return new UpstreamUnavailableError(`HTTP ${e.response.status}`);
+  }
+  return e;
+}

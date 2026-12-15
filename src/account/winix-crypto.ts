@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv } from 'crypto';
-import axios from 'axios';
 import { isMobileSessionInvalid, MobileSessionInvalidError } from '../error';
+import { httpPost } from '../http';
 
 interface MobileResponseEnvelope {
   resultCode?: string;
@@ -10,9 +10,6 @@ interface MobileResponseEnvelope {
 // Extracted from Winix Smart v1.5.6 APK native library (libnative-lib.so)
 const AES_KEY = Buffer.from('84be38f854e320dd4a0a8c7fe0f3a9b84c288445916933fc222465bbd5a518d0', 'hex');
 const AES_IV = Buffer.from('dfd55f316e72e97b905f8739005c99a7', 'hex');
-
-export const MOBILE_APP_VERSION = '1.5.7';
-export const MOBILE_MODEL = 'SM-G988B';
 
 /**
  * Encrypt a JSON payload using AES-256-CBC for the Winix mobile API.
@@ -37,7 +34,7 @@ export function decrypt<T>(data: Buffer): T {
  * (the mobile API returns these inside an AES-encrypted body even on HTTP errors).
  */
 export async function mobilePost<T>(url: string, payload: object): Promise<T> {
-  const response = await axios.post(url, encrypt(payload), {
+  const response = await httpPost<ArrayBuffer>(url, encrypt(payload), {
     headers: {
       'Content-Type': 'application/octet-stream',
       'Accept': 'application/octet-stream',

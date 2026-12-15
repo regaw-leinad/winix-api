@@ -2,7 +2,8 @@ import { COGNITO_REGION, WinixAuth, WinixAuthResponse, COGNITO_USER_POOL_ID } fr
 import { decode, JwtPayload } from 'jsonwebtoken';
 import { WinixDevice } from './winix-device';
 import { crc32 } from 'crc';
-import { mobilePost, MOBILE_APP_VERSION, MOBILE_MODEL } from './winix-crypto';
+import { mobilePost } from './winix-crypto';
+import { WINIX_APP } from '../winix-app';
 import { CognitoIdentity } from '@aws-sdk/client-cognito-identity';
 
 const TOKEN_EXPIRY_BUFFER = 10 * 60 * 1000;
@@ -178,11 +179,11 @@ export class WinixAccount {
       accessToken,
       uuid: this.uuid,
       email: this.username,
-      osType: 'android',
-      osVersion: '29',
-      mobileLang: 'en',
-      appVersion: MOBILE_APP_VERSION,
-      mobileModel: MOBILE_MODEL,
+      osType: WINIX_APP.osType,
+      osVersion: WINIX_APP.osVersion,
+      mobileLang: WINIX_APP.mobileLang,
+      appVersion: WINIX_APP.appVersion,
+      mobileModel: WINIX_APP.mobileModel,
     });
   }
 
@@ -205,10 +206,10 @@ export class WinixAccount {
       identityId: this.identityId,
       accessToken,
       uuid: this.uuid,
-      osVersion: '29',
-      mobileLang: 'en',
-      appVersion: MOBILE_APP_VERSION,
-      mobileModel: MOBILE_MODEL,
+      osVersion: WINIX_APP.osVersion,
+      mobileLang: WINIX_APP.mobileLang,
+      appVersion: WINIX_APP.appVersion,
+      mobileModel: WINIX_APP.mobileModel,
     });
   }
 
