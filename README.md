@@ -66,7 +66,9 @@ const identityId = account.getIdentityId();
 ### Interacting with a Device
 
 `WinixClient` is an instance-based client. Construct it with the `identityId` resolved during account login. It
-includes built-in rate-limit handling with a 60s cooldown after a `RateLimitError` is thrown.
+throws a `RateLimitError` when Winix rate limits a request, with `retryAfterMs` set from Winix's `Retry-After` header.
+Winix limits each device to about 12 requests per 10 minutes, so poll each device no more than about once a minute and
+pause a device for `retryAfterMs` after a `RateLimitError`.
 
 ```typescript
 import { Airflow, AirQuality, Mode, Plasmawave, Power, WinixClient } from 'winix-api';

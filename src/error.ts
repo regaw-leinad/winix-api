@@ -1,5 +1,5 @@
 export class RateLimitError extends Error {
-  constructor() {
+  constructor(public readonly retryAfterMs?: number) {
     super('Rate limited by Winix API');
     this.name = 'RateLimitError';
   }

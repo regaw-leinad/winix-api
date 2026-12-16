@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import axios, { AxiosError, AxiosHeaders } from 'axios';
-import { WinixClient, RateLimitError, NoDataError, UpstreamUnavailableError } from '../src';
+import { WinixClient, RateLimitError, NoDataError, UpstreamUnavailableError, Power } from '../src';
 import { WINIX_APP } from '../src/winix-app';
 
 vi.mock('axios', async () => {
@@ -15,7 +15,7 @@ vi.mock('axios', async () => {
 
 const mockedAxiosGet = vi.mocked(axios.get);
 
-function createAxiosError(status: number): AxiosError {
+function createAxiosError(status: number, headers: Record<string, string> = {}): AxiosError {
   return new AxiosError(
     `Request failed with status code ${status}`,
     String(status),
@@ -25,7 +25,7 @@ function createAxiosError(status: number): AxiosError {
       status,
       data: { message: 'error' },
       statusText: 'error',
-      headers: {},
+      headers,
       config: { headers: new AxiosHeaders() },
     },
   );
@@ -196,8 +196,6 @@ describe('WinixClient', () => {
 
     it('throws RateLimitError on 429', async () => {
       mockedAxiosGet.mockRejectedValue(createAxiosError(429));
-      // Second call (advanced past cooldown) also throws, so test on a fresh client
-      client = new WinixClient(IDENTITY_ID);
       await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
     });
 
@@ -260,82 +258,34 @@ describe('WinixClient', () => {
     });
   });
 
-  describe('cooldown on RateLimitError', () => {
-    it('enters 60s cooldown after RateLimitError', async () => {
+  describe('RateLimitError.retryAfterMs', () => {
+    it('carries the Retry-After header in milliseconds', async () => {
+      mockedAxiosGet.mockRejectedValue(createAxiosError(429, { 'retry-after': '600' }));
+      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toMatchObject({ retryAfterMs: 600_000 });
+    });
+
+    it('carries it on control writes too', async () => {
+      mockedAxiosGet.mockRejectedValue(createAxiosError(429, { 'retry-after': '600' }));
+      await expect(client.setPower(DEVICE_ID, Power.On)).rejects.toMatchObject({ retryAfterMs: 600_000 });
+    });
+
+    it('is undefined when Retry-After is missing', async () => {
       mockedAxiosGet.mockRejectedValue(createAxiosError(429));
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-
-      mockedAxiosGet.mockClear();
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-      expect(mockedAxiosGet).not.toHaveBeenCalled();
+      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toMatchObject({ retryAfterMs: undefined });
     });
 
-    it('recovers after 60s', async () => {
-      mockedAxiosGet.mockRejectedValueOnce(createAxiosError(429));
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-
-      vi.advanceTimersByTime(60_000);
-
-      mockedAxiosGet.mockResolvedValue(mockStatusResponse);
-      const status = await client.getDeviceStatus(DEVICE_ID);
-      expect(status.power).toBe('1');
-    });
-
-    it('still in cooldown before 60s', async () => {
-      mockedAxiosGet.mockRejectedValueOnce(createAxiosError(429));
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-
-      vi.advanceTimersByTime(59_000);
-
-      mockedAxiosGet.mockClear();
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-      expect(mockedAxiosGet).not.toHaveBeenCalled();
-    });
-
-    it('blocks all methods during cooldown', async () => {
-      mockedAxiosGet.mockRejectedValueOnce(createAxiosError(429));
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-
-      mockedAxiosGet.mockClear();
-      await expect(client.setPower(DEVICE_ID, '1' as any)).rejects.toThrow(RateLimitError);
-      await expect(client.setMode(DEVICE_ID, '01' as any)).rejects.toThrow(RateLimitError);
-      await expect(client.setAirflow(DEVICE_ID, '01' as any)).rejects.toThrow(RateLimitError);
-      await expect(client.setPlasmawave(DEVICE_ID, '1' as any)).rejects.toThrow(RateLimitError);
-      expect(mockedAxiosGet).not.toHaveBeenCalled();
-    });
-
-    it('respects custom cooldownMs', async () => {
-      const shortClient = new WinixClient(IDENTITY_ID, 5_000);
-      mockedAxiosGet.mockRejectedValueOnce(createAxiosError(429));
-      await expect(shortClient.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-      expect(shortClient.getCooldownRemaining()).toBe(5_000);
+    it('is undefined when Retry-After is not a number of seconds', async () => {
+      mockedAxiosGet.mockRejectedValue(createAxiosError(429, { 'retry-after': 'Wed, 16 Dec 2026 19:00:00 GMT' }));
+      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toMatchObject({ retryAfterMs: undefined });
     });
   });
 
-  describe('getCooldownRemaining', () => {
-    it('returns 0 when not rate limited', () => {
-      expect(client.getCooldownRemaining()).toBe(0);
-    });
+  it('keeps sending requests after a RateLimitError', async () => {
+    mockedAxiosGet.mockRejectedValueOnce(createAxiosError(429, { 'retry-after': '600' }));
+    await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
 
-    it('returns remaining time during cooldown', async () => {
-      mockedAxiosGet.mockRejectedValueOnce(createAxiosError(429));
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow(RateLimitError);
-
-      expect(client.getCooldownRemaining()).toBe(60_000);
-      vi.advanceTimersByTime(30_000);
-      expect(client.getCooldownRemaining()).toBe(30_000);
-    });
-  });
-
-  describe('non-rate-limit errors', () => {
-    it('does not trigger cooldown on other errors', async () => {
-      mockedAxiosGet.mockRejectedValueOnce(new Error('network error'));
-      await expect(client.getDeviceStatus(DEVICE_ID)).rejects.toThrow('network error');
-      expect(client.getCooldownRemaining()).toBe(0);
-
-      mockedAxiosGet.mockResolvedValue(mockStatusResponse);
-      const status = await client.getDeviceStatus(DEVICE_ID);
-      expect(status.power).toBe('1');
-    });
+    mockedAxiosGet.mockResolvedValue(mockStatusResponse);
+    const status = await client.getDeviceStatus(DEVICE_ID);
+    expect(status.power).toBe('1');
   });
 });

@@ -7,8 +7,6 @@ import { getErrorMessage, isResponseError, NoDataError, RateLimitError, Upstream
 import { AxiosResponse, isAxiosError } from 'axios';
 import { httpGet } from './http';
 
-const DEFAULT_COOLDOWN_MS = 60_000;
-
 const AirQualityValues = new Set(
   [
     AirQuality.Good,
@@ -18,22 +16,10 @@ const AirQualityValues = new Set(
 );
 
 export class WinixClient {
-  private cooldownUntil = 0;
-
-  constructor(
-    private readonly identityId: string,
-    private readonly cooldownMs: number = DEFAULT_COOLDOWN_MS,
-  ) {
+  constructor(private readonly identityId: string) {
     if (!identityId) {
       throw new Error('WinixClient requires a non-empty identityId');
     }
-  }
-
-  /**
-   * Returns the remaining cooldown time in milliseconds, or 0 if not rate limited.
-   */
-  getCooldownRemaining(): number {
-    return Math.max(0, this.cooldownUntil - Date.now());
   }
 
   // Power
@@ -246,19 +232,17 @@ export class WinixClient {
   }
 
   private async getDeviceStatusAttributes(deviceId: string): Promise<StatusAttributes> {
-    return this.execute(async () => {
-      const { headers, body } = await this.request<StatusResponse>(this.getDeviceStatusUrl(deviceId));
+    const { headers, body } = await this.request<StatusResponse>(this.getDeviceStatusUrl(deviceId));
 
-      if (headers.resultMessage === 'no data' || !body || isEmpty(body) || isEmpty(body.data)) {
-        throw new NoDataError();
-      }
+    if (headers.resultMessage === 'no data' || !body || isEmpty(body) || isEmpty(body.data)) {
+      throw new NoDataError();
+    }
 
-      if (isResponseError(headers.resultMessage)) {
-        throw new Error(getErrorMessage(headers.resultMessage));
-      }
+    if (isResponseError(headers.resultMessage)) {
+      throw new Error(getErrorMessage(headers.resultMessage));
+    }
 
-      return body.data[0].attributes;
-    });
+    return body.data[0].attributes;
   }
 
   private async getDeviceAttribute(deviceId: string, attribute: Attribute): Promise<AttributeValue> {
@@ -267,15 +251,13 @@ export class WinixClient {
   }
 
   private async setDeviceAttribute(deviceId: string, attribute: Attribute, value: AttributeValue): Promise<AttributeValue> {
-    return this.execute(async () => {
-      const { headers } = await this.request<SetAttributeResponse>(this.getSetAttributeUrl(deviceId, attribute, value));
+    const { headers } = await this.request<SetAttributeResponse>(this.getSetAttributeUrl(deviceId, attribute, value));
 
-      if (isResponseError(headers.resultMessage)) {
-        throw new Error(getErrorMessage(headers.resultMessage));
-      }
+    if (isResponseError(headers.resultMessage)) {
+      throw new Error(getErrorMessage(headers.resultMessage));
+    }
 
-      return value;
-    });
+    return value;
   }
 
   private async request<T extends DeviceApiResponse<unknown>>(url: string): Promise<T> {
@@ -300,21 +282,6 @@ export class WinixClient {
   private getSetAttributeUrl(deviceId: string, attribute: Attribute, value: AttributeValue): string {
     return `https://us.api.winix-iot.com/common/control/devices/${deviceId}/${this.identityId}/${attribute}:${value}`;
   }
-
-  private async execute<T>(fn: () => Promise<T>): Promise<T> {
-    if (Date.now() < this.cooldownUntil) {
-      throw new RateLimitError();
-    }
-
-    try {
-      return await fn();
-    } catch (e: unknown) {
-      if (e instanceof RateLimitError) {
-        this.cooldownUntil = Date.now() + this.cooldownMs;
-      }
-      throw e;
-    }
-  }
 }
 
 const isEmpty = (data: object | string): boolean => Object.keys(data).length === 0;
@@ -324,7 +291,7 @@ function toWinixError(e: unknown): unknown {
     return e;
   }
   if (e.response?.status === 403 || e.response?.status === 429) {
-    return new RateLimitError();
+    return new RateLimitError(parseRetryAfterMs(e.response.headers['retry-after']));
   }
   if (!e.response) {
     return new UpstreamUnavailableError(e.code ?? e.message);
@@ -333,4 +300,9 @@ function toWinixError(e: unknown): unknown {
     return new UpstreamUnavailableError(`HTTP ${e.response.status}`);
   }
   return e;
+}
+
+function parseRetryAfterMs(value: unknown): number | undefined {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
 }
