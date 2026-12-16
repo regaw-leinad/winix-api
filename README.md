@@ -67,8 +67,9 @@ const identityId = account.getIdentityId();
 
 `WinixClient` is an instance-based client. Construct it with the `identityId` resolved during account login. It
 throws a `RateLimitError` when Winix rate limits a request, with `retryAfterMs` set from Winix's `Retry-After` header.
-Winix limits each device to about 12 requests per 10 minutes, so poll each device no more than about once a minute and
-pause a device for `retryAfterMs` after a `RateLimitError`.
+Winix allows about 10 status requests per device per 10 minutes and doesn't limit commands, so poll each device no
+more often than every 90 seconds. After a `RateLimitError`, stop requesting that device's status until a little past
+`retryAfterMs`, since requests during the block extend it.
 
 ```typescript
 import { Airflow, AirQuality, Mode, Plasmawave, Power, WinixClient } from 'winix-api';
