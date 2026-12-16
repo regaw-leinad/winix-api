@@ -8,9 +8,8 @@ const DEVICE_ID = process.env.WINIX_DEVICE_ID;
 const hasCredentials = USERNAME && PASSWORD;
 const hasDevice = hasCredentials && DEVICE_ID;
 
-// Winix allows about 12 requests per device per 10 minutes. Spacing every request
-// to the test device a minute apart keeps the suite under that.
-const REQUEST_SPACING_MS = 60_000;
+// Winix allows about 10 status requests per device per 10 minutes; spacing keeps the suite under it.
+const REQUEST_SPACING_MS = 90_000;
 const MAX_STATUS_POLLS = 3;
 const STEP_TIMEOUT_MS = (MAX_STATUS_POLLS + 2) * REQUEST_SPACING_MS;
 
