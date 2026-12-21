@@ -10,8 +10,27 @@ import {
 } from './account/winix-model';
 import { WinixClient } from './client';
 import { MobileSessionInvalidError, NoDataError, RateLimitError, UpstreamUnavailableError } from './error';
+import { WinixAwsCredentials } from './account/winix-aws-credentials';
+import { parseWinixEvent, WinixAttributesEvent, WinixEvent, WinixEventApi, WinixPresenceEvent } from './events/winix-event';
+import {
+  WinixEventAccount, WinixEventStream, WinixEventStreamOptions, WinixMqttClient, WinixMqttConnect, WinixMqttOptions,
+} from './events/winix-event-stream';
+import { parseStatusAttributes } from './status';
 
 export {
+  WinixAwsCredentials,
+  WinixEventStream,
+  WinixEventStreamOptions,
+  WinixEventAccount,
+  WinixMqttClient,
+  WinixMqttConnect,
+  WinixMqttOptions,
+  WinixEvent,
+  WinixAttributesEvent,
+  WinixPresenceEvent,
+  WinixEventApi,
+  parseWinixEvent,
+  parseStatusAttributes,
   WinixDevice,
   WinixModelGroup,
   WinixModel,

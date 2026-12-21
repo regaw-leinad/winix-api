@@ -145,3 +145,32 @@ console.log('has display light?:', Attribute.Brightness in status.attributes);
 const ambientLight: number = await client.getAmbientLight(deviceId);
 console.log('ambientLight:', ambientLight);
 ```
+
+### Listening for live events
+
+`WinixEventStream` holds the same live connection the Winix app uses. Devices push a full status when a setting or the air quality level changes, and report when they come online or drop off. Small sensor drifts are not pushed.
+
+```typescript
+import { parseStatusAttributes, WinixEventApi, WinixEventStream } from 'winix-api';
+
+const stream = new WinixEventStream(account, { clientInstanceId: '<a stable id unique to this install>' });
+
+stream.on('event', (event) => {
+  if (event.type === 'presence') {
+    console.log(event.deviceId, event.connected ? 'online' : 'offline');
+    return;
+  }
+  // Only a Status message carries every attribute. The others are partial.
+  console.log(event.deviceId, event.apiNo === WinixEventApi.Status, parseStatusAttributes(event.attributes));
+});
+stream.on('close', (error) => console.log('connection closed', error));
+
+await stream.connect();
+```
+
+The stream does not reconnect on its own and missed messages are not replayed. After `close`, call `connect()` again, then ask each device to report:
+
+```typescript
+// The reply arrives as an event. An unreachable device sends nothing.
+await client.requestDeviceStatus(deviceId);
+```

@@ -31,7 +31,8 @@
     "@aws-sdk/client-cognito-identity-provider": "3.1014.0",
     "axios": "1.21.1",
     "crc": "4.3.2",
-    "jsonwebtoken": "9.0.3"
+    "jsonwebtoken": "9.0.3",
+    "mqtt": "5.18.0"
   },
   "devDependencies": {
     "@types/axios": "0.14.4",

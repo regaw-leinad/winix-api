@@ -25,9 +25,15 @@ vi.mock('@aws-sdk/client-cognito-identity', () => {
     async getId() {
       return { IdentityId: 'us-east-1:resolved-identity-id' };
     }
+
+    async getCredentialsForIdentity(input: unknown) {
+      return getCredentialsForIdentity(input);
+    }
   }
   return { CognitoIdentity };
 });
+
+const getCredentialsForIdentity = vi.hoisted(() => vi.fn());
 
 // JWT with sub claim, unsigned. Payload decodes to { sub: "user-sub-123" }.
 const FAKE_JWT = 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1c2VyLXN1Yi0xMjMifQ.';
@@ -52,6 +58,52 @@ describe('WinixAccount.getIdentityId', () => {
     });
 
     expect(account.getIdentityId()).toBe('us-east-1:resolved-identity-id');
+  });
+});
+
+describe('WinixAccount.getAwsCredentials', () => {
+  const EXISTING_AUTH = { username: 'u@example.com', refreshToken: 'refresh-token', userId: 'user-sub-123' };
+
+  beforeEach(async () => {
+    const { WinixAuth } = await import('../src/account/winix-auth');
+    vi.mocked(WinixAuth.refresh).mockResolvedValue({
+      accessToken: FAKE_JWT,
+      idToken: FAKE_JWT,
+      refreshToken: 'refresh-token',
+      userId: 'user-sub-123',
+      expiresAt: Date.now() + 3600_000,
+    });
+    getCredentialsForIdentity.mockReset();
+  });
+
+  it('exchanges the login for temporary credentials', async () => {
+    getCredentialsForIdentity.mockResolvedValue({
+      Credentials: {
+        AccessKeyId: 'AKIDEXAMPLE',
+        SecretKey: 'secret',
+        SessionToken: 'token',
+        Expiration: new Date('2026-12-21T23:30:00Z'),
+      },
+    });
+    const account = await WinixAccount.fromExistingAuth(EXISTING_AUTH);
+
+    expect(await account.getAwsCredentials()).toEqual({
+      accessKeyId: 'AKIDEXAMPLE',
+      secretAccessKey: 'secret',
+      sessionToken: 'token',
+      expiresAt: Date.UTC(2026, 11, 21, 23, 30),
+    });
+    expect(getCredentialsForIdentity).toHaveBeenCalledWith({
+      IdentityId: 'us-east-1:resolved-identity-id',
+      Logins: { 'cognito-idp.us-east-1.amazonaws.com/us-east-1_Ofd50EosD': FAKE_JWT },
+    });
+  });
+
+  it('throws when the credentials come back incomplete', async () => {
+    getCredentialsForIdentity.mockResolvedValue({ Credentials: { AccessKeyId: 'AKIDEXAMPLE' } });
+    const account = await WinixAccount.fromExistingAuth(EXISTING_AUTH);
+
+    await expect(account.getAwsCredentials()).rejects.toThrow('incomplete credentials');
   });
 });
 

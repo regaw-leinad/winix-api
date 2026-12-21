@@ -285,6 +285,24 @@ describe('WinixClient', () => {
     });
   });
 
+  describe('requestDeviceStatus', () => {
+    it('asks the device to report', async () => {
+      mockedAxiosGet.mockResolvedValue({ data: { headers: { resultCode: 'S100', resultMessage: 'control success' }, body: {} } });
+      await client.requestDeviceStatus(DEVICE_ID);
+      expect(mockedAxiosGet.mock.calls[0][0]).toBe(`https://us.api.winix-iot.com/common/event/reqsttus/devices/${DEVICE_ID}`);
+    });
+
+    it('throws when Winix does not know the device', async () => {
+      mockedAxiosGet.mockResolvedValue({ data: { headers: { resultCode: 'F', resultMessage: 'device not registered' }, body: {} } });
+      await expect(client.requestDeviceStatus(DEVICE_ID)).rejects.toThrow('device not registered');
+    });
+
+    it('throws RateLimitError on 429', async () => {
+      mockedAxiosGet.mockRejectedValue(createAxiosError(429, { 'retry-after': '600' }));
+      await expect(client.requestDeviceStatus(DEVICE_ID)).rejects.toMatchObject({ name: 'RateLimitError', retryAfterMs: 600000 });
+    });
+  });
+
   describe('setPower', () => {
     it('succeeds on 200', async () => {
       mockedAxiosGet.mockResolvedValue(mockSetResponse);
