@@ -6,14 +6,7 @@ import { DeviceApiResponse, SetAttributeResponse, StatusAttributes, StatusRespon
 import { getErrorMessage, isResponseError, NoDataError, RateLimitError, UpstreamUnavailableError } from './error';
 import { AxiosResponse, isAxiosError } from 'axios';
 import { httpGet } from './http';
-
-const AirQualityValues = new Set(
-  [
-    AirQuality.Good,
-    AirQuality.Fair,
-    AirQuality.Poor,
-  ],
-);
+import { parseStatusAttributes } from './status';
 
 export class WinixClient {
   constructor(private readonly identityId: string) {
@@ -147,56 +140,19 @@ export class WinixClient {
       airflow: attributes[Attribute.Airflow] as Airflow,
       filterHours: parseInt(attributes[Attribute.FilterHours], 10),
       attributes: { ...attributes },
+      ...parseStatusAttributes(attributes),
     };
 
-    // Populate optional fields if present
-    if (attributes[Attribute.AQI] !== undefined) {
-      status.aqi = attributes[Attribute.AQI];
-    }
-    if (attributes[Attribute.AirQuality] !== undefined) {
-      status.airQuality = this.parseAirQuality(attributes[Attribute.AirQuality]);
-    }
-    if (attributes[Attribute.Plasmawave] !== undefined) {
-      status.plasmawave = attributes[Attribute.Plasmawave] as Plasmawave;
-    }
-    if (attributes[Attribute.AmbientLight] !== undefined) {
-      status.ambientLight = parseInt(attributes[Attribute.AmbientLight], 10);
-    }
-    if (attributes[Attribute.ChildLock] !== undefined) {
-      status.childLock = attributes[Attribute.ChildLock] as ChildLock;
-    }
-    if (attributes[Attribute.PollutionLamp] !== undefined) {
-      status.pollutionLamp = attributes[Attribute.PollutionLamp] as PollutionLamp;
-    }
-    if (attributes[Attribute.UV] !== undefined) {
-      status.uv = attributes[Attribute.UV] as UV;
-    }
-    if (attributes[Attribute.Brightness] !== undefined) {
-      status.brightness = attributes[Attribute.Brightness] as Brightness;
-    }
-    if (attributes[Attribute.Timer] !== undefined) {
-      status.timer = attributes[Attribute.Timer] as Timer;
-    }
-    if (attributes[Attribute.FilterDoor] !== undefined) {
-      status.filterDoor = attributes[Attribute.FilterDoor];
-    }
-    if (attributes[Attribute.FilterDetect] !== undefined) {
-      status.filterDetect = attributes[Attribute.FilterDetect];
-    }
-    if (attributes[Attribute.PM25] !== undefined) {
-      status.pm25 = parseInt(attributes[Attribute.PM25], 10);
-    }
-    if (attributes[Attribute.AirQValue] !== undefined) {
-      status.airQValue = parseFloat(attributes[Attribute.AirQValue]);
-    }
-    if (attributes[Attribute.PM25Level] !== undefined) {
-      status.pm25Level = parseFloat(attributes[Attribute.PM25Level]);
-    }
-    if (attributes[Attribute.AirPurificationIndex] !== undefined) {
-      status.airPurificationIndex = parseInt(attributes[Attribute.AirPurificationIndex], 10);
-    }
-
     return status;
+  }
+
+  /** The reply arrives as a WinixEventStream event. Success only means Winix accepted the request. */
+  async requestDeviceStatus(deviceId: string): Promise<void> {
+    const { headers } = await this.request<DeviceApiResponse<unknown>>(this.getRequestStatusUrl(deviceId));
+
+    if (isResponseError(headers.resultMessage)) {
+      throw new Error(getErrorMessage(headers.resultMessage));
+    }
   }
 
   async getDeviceCapabilities(deviceId: string, modelName?: string): Promise<DeviceCapabilities> {
@@ -222,23 +178,6 @@ export class WinixClient {
     }
 
     return parser(rawValue);
-  }
-
-  private parseAirQuality(value: string): AirQuality {
-    if (AirQualityValues.has(value as AirQuality)) {
-      return value as AirQuality;
-    }
-
-    // Map numeric air quality value to the expected enum
-    const quality = parseFloat(value);
-
-    if (quality >= 2.1) {
-      return AirQuality.Poor;
-    } else if (quality >= 1.1) {
-      return AirQuality.Fair;
-    }
-
-    return AirQuality.Good;
   }
 
   private async getDeviceStatusAttributes(deviceId: string): Promise<StatusAttributes> {
@@ -287,6 +226,10 @@ export class WinixClient {
 
   private getDeviceStatusUrl(deviceId: string): string {
     return `https://us.api.winix-iot.com/common/event/sttus/devices/${deviceId}`;
+  }
+
+  private getRequestStatusUrl(deviceId: string): string {
+    return `https://us.api.winix-iot.com/common/event/reqsttus/devices/${deviceId}`;
   }
 
   private getSetAttributeUrl(deviceId: string, attribute: Attribute, value: AttributeValue): string {

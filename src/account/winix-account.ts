@@ -1,5 +1,6 @@
 import { COGNITO_REGION, WinixAuth, WinixAuthResponse, COGNITO_USER_POOL_ID } from './winix-auth';
 import { decode, JwtPayload } from 'jsonwebtoken';
+import { WinixAwsCredentials } from './winix-aws-credentials';
 import { WinixDevice } from './winix-device';
 import { WinixModelGroup } from './winix-model';
 import { crc32 } from 'crc';
@@ -130,6 +131,25 @@ export class WinixAccount {
     });
 
     return response.modelGroupInfoList;
+  }
+
+  async getAwsCredentials(): Promise<WinixAwsCredentials> {
+    await this.getAccessToken();
+
+    const { Credentials } = await IDENTITY_CLIENT.getCredentialsForIdentity({
+      IdentityId: this.getIdentityId(),
+      Logins: { [COGNITO_LOGINS_PROVIDER]: this.auth.idToken },
+    });
+    if (!Credentials?.AccessKeyId || !Credentials.SecretKey || !Credentials.SessionToken || !Credentials.Expiration) {
+      throw new Error('Cognito GetCredentialsForIdentity returned incomplete credentials');
+    }
+
+    return {
+      accessKeyId: Credentials.AccessKeyId,
+      secretAccessKey: Credentials.SecretKey,
+      sessionToken: Credentials.SessionToken,
+      expiresAt: Credentials.Expiration.getTime(),
+    };
   }
 
   private async refresh(): Promise<void> {
