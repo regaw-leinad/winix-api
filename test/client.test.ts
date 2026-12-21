@@ -50,6 +50,15 @@ const mockStatusResponse = {
   },
 };
 
+function statusResponse(attributes: Record<string, string>) {
+  return {
+    data: {
+      headers: { resultCode: 'S', resultMessage: 'success' },
+      body: { data: [{ attributes }] },
+    },
+  };
+}
+
 const mockSetResponse = {
   data: {
     headers: { resultCode: 'S', resultMessage: 'success' },
@@ -167,6 +176,37 @@ describe('WinixClient', () => {
       expect(status.airQuality).toBe('01');
       expect(status.airQValue).toBe(0.85);
       expect(status.ambientLight).toBe(42);
+    });
+
+    it('reports a C545 status with its raw codes', async () => {
+      const attributes = { A02: '1', A03: '01', A04: '01', A05: '01', A07: '1', A21: '2988', S07: '1.0', S08: '92', S14: '30' };
+      mockedAxiosGet.mockResolvedValue(statusResponse(attributes));
+      const status = await client.getDeviceStatus(DEVICE_ID);
+      expect(status).toEqual({
+        power: '1', mode: '01', airflow: '01', filterHours: 2988, attributes,
+        aqi: '01', airQuality: '01', plasmawave: '1', airQValue: 92, ambientLight: 30,
+      });
+    });
+
+    it('reports a C710 status with its raw codes', async () => {
+      const attributes = {
+        A02: '1', A03: '01', A04: '01', A05: '01', A07: '1', A08: '0', A16: '70', A21: '0',
+        S03: '1.0', S04: '5', S14: '218', S18: '98',
+      };
+      mockedAxiosGet.mockResolvedValue(statusResponse(attributes));
+      const status = await client.getDeviceStatus(DEVICE_ID);
+      expect(status).toEqual({
+        power: '1', mode: '01', airflow: '01', filterHours: 0, attributes,
+        aqi: '01', plasmawave: '1', childLock: '0', brightness: '70',
+        pm25Level: 1, pm25: 5, ambientLight: 218, airPurificationIndex: 98,
+      });
+    });
+
+    it('reports AQI as sent, without mapping it to air quality', async () => {
+      mockedAxiosGet.mockResolvedValue(statusResponse({ A02: '1', A03: '01', A04: '01', A21: '0', A05: '04' }));
+      const status = await client.getDeviceStatus(DEVICE_ID);
+      expect(status.aqi).toBe('04');
+      expect(status.airQuality).toBeUndefined();
     });
 
     it.each([

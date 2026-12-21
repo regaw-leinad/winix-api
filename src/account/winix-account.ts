@@ -1,6 +1,7 @@
 import { COGNITO_REGION, WinixAuth, WinixAuthResponse, COGNITO_USER_POOL_ID } from './winix-auth';
 import { decode, JwtPayload } from 'jsonwebtoken';
 import { WinixDevice } from './winix-device';
+import { WinixModelGroup } from './winix-model';
 import { crc32 } from 'crc';
 import { mobilePost } from './winix-crypto';
 import { WINIX_APP } from '../winix-app';
@@ -8,6 +9,7 @@ import { CognitoIdentity } from '@aws-sdk/client-cognito-identity';
 
 const TOKEN_EXPIRY_BUFFER = 10 * 60 * 1000;
 const URL_GET_DEVICES = 'https://us.mobile.winix-iot.com/getDeviceInfoList';
+const URL_GET_MODELS = 'https://us.mobile.winix-iot.com/getAllModelGroupInfoList';
 const URL_REGISTER_USER = 'https://us.mobile.winix-iot.com/registerUser';
 const URL_CHECK_ACCESS_TOKEN = 'https://us.mobile.winix-iot.com/checkAccessToken';
 const URL_INIT = 'https://us.mobile.winix-iot.com/init';
@@ -25,6 +27,10 @@ interface WinixMobileResponse {
 
 interface WinixDevicesResponse extends WinixMobileResponse {
   deviceInfoList: WinixDevice[];
+}
+
+interface WinixModelsResponse extends WinixMobileResponse {
+  modelGroupInfoList: WinixModelGroup[];
 }
 
 /**
@@ -107,6 +113,23 @@ export class WinixAccount {
     });
 
     return response.deviceInfoList;
+  }
+
+  /**
+   * Get Winix's catalog of every model, with the attributes each one lists and their value labels.
+   */
+  async getModelCatalog(): Promise<WinixModelGroup[]> {
+    const response = await mobilePost<WinixModelsResponse>(URL_GET_MODELS, {
+      accessToken: await this.getAccessToken(),
+      uuid: this.uuid,
+      osType: WINIX_APP.osType,
+      osVersion: WINIX_APP.osVersion,
+      mobileLang: WINIX_APP.mobileLang,
+      appVersion: WINIX_APP.appVersion,
+      mobileModel: WINIX_APP.mobileModel,
+    });
+
+    return response.modelGroupInfoList;
   }
 
   private async refresh(): Promise<void> {

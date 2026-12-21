@@ -54,3 +54,57 @@ describe('WinixAccount.getIdentityId', () => {
     expect(account.getIdentityId()).toBe('us-east-1:resolved-identity-id');
   });
 });
+
+describe('WinixAccount.getModelCatalog', () => {
+  const C710_GROUP = {
+    modelGroupId: 'C710_US',
+    modelId: 'C710_US',
+    modelGroupName: 'C710',
+    region: 'US',
+    modelInfoList: [{
+      modelGroupId: 'C710_US',
+      modelId: 'C710_US',
+      modelName: 'C710',
+      productGroup: 'Air01',
+      productGroupName: 'Air Purifier (US)',
+      controlInfoList: [{
+        attrId: 'A16', attrNm: 'Display Brightness', attrEnm: 'Display Brightness',
+        attrVal: '100:100%/70:70%/30:30%/0:OFF', attrEval: '100:100%/70:70%/30:30%/0:OFF',
+        min: '', max: '', interval: '',
+      }],
+      sensorInfoList: [{
+        attrId: 'S04', attrNm: 'Dust Sensor PM2.5 Value', attrEnm: 'Dust Sensor PM2.5 Value',
+        attrVal: '35:Good/55:Fair/150:Poor/200:Very Poor', attrEval: '35:Good/55:Fair/150:Poor/200:Very Poor',
+        min: '0', max: '200', interval: '1',
+      }],
+    }],
+  };
+
+  beforeEach(async () => {
+    const { WinixAuth } = await import('../src/account/winix-auth');
+    vi.mocked(WinixAuth.refresh).mockResolvedValue({
+      accessToken: FAKE_JWT,
+      idToken: FAKE_JWT,
+      refreshToken: 'refresh-token',
+      userId: 'user-sub-123',
+      expiresAt: Date.now() + 3600_000,
+    });
+  });
+
+  it('returns the model groups from getAllModelGroupInfoList', async () => {
+    const { mobilePost } = await import('../src/account/winix-crypto');
+    const account = await WinixAccount.fromExistingAuth({
+      username: 'u@example.com',
+      refreshToken: 'refresh-token',
+      userId: 'user-sub-123',
+    });
+    vi.mocked(mobilePost).mockResolvedValueOnce({ resultCode: '200', resultMessage: 'SUCCESS', modelGroupInfoList: [C710_GROUP] });
+
+    const catalog = await account.getModelCatalog();
+
+    expect(catalog).toEqual([C710_GROUP]);
+    const [url, payload] = vi.mocked(mobilePost).mock.calls.at(-1)!;
+    expect(url).toBe('https://us.mobile.winix-iot.com/getAllModelGroupInfoList');
+    expect(payload).toMatchObject({ accessToken: FAKE_JWT, osType: 'android', appVersion: '1.5.7' });
+  });
+});

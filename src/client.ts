@@ -146,9 +146,13 @@ export class WinixClient {
       mode: attributes[Attribute.Mode] as Mode,
       airflow: attributes[Attribute.Airflow] as Airflow,
       filterHours: parseInt(attributes[Attribute.FilterHours], 10),
+      attributes: { ...attributes },
     };
 
     // Populate optional fields if present
+    if (attributes[Attribute.AQI] !== undefined) {
+      status.aqi = attributes[Attribute.AQI];
+    }
     if (attributes[Attribute.AirQuality] !== undefined) {
       status.airQuality = this.parseAirQuality(attributes[Attribute.AirQuality]);
     }
@@ -184,6 +188,12 @@ export class WinixClient {
     }
     if (attributes[Attribute.AirQValue] !== undefined) {
       status.airQValue = parseFloat(attributes[Attribute.AirQValue]);
+    }
+    if (attributes[Attribute.PM25Level] !== undefined) {
+      status.pm25Level = parseFloat(attributes[Attribute.PM25Level]);
+    }
+    if (attributes[Attribute.AirPurificationIndex] !== undefined) {
+      status.airPurificationIndex = parseInt(attributes[Attribute.AirPurificationIndex], 10);
     }
 
     return status;
