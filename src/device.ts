@@ -13,10 +13,16 @@ export enum Attribute {
   Timer = 'A15',
   Brightness = 'A16',
   FilterHours = 'A21',
+  Filter2Hours = 'A22',
+  Filter3Hours = 'A23',
 
   // Sensor attributes
+  PM1Level = 'S01',
+  PM1 = 'S02',
   PM25Level = 'S03',
   PM25 = 'S04',
+  PM10Level = 'S05',
+  PM10 = 'S06',
   AirQuality = 'S07',
   AirQValue = 'S08',
   AmbientLight = 'S14',

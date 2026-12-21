@@ -18,6 +18,9 @@ export interface WinixDevice {
   masterYn: string;
   drsYn: string;
   filterMaxPeriod: string;
+  // Months. The Winix app uses the lower of the two.
+  userFilterMaxPeriod: string | null;
+  modelFilterMaxPeriod: string | null;
   fullWaterBucketAlarm: string;
   filterAlarmMonth: string | null;
   filterUsage: number;

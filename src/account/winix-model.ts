@@ -12,8 +12,22 @@ export interface WinixModel {
   modelName: string;
   productGroup: string;
   productGroupName: string;
-  controlInfoList: WinixModelAttribute[];
+  controlInfoList: WinixModelControl[];
   sensorInfoList: WinixModelAttribute[];
+  filterInfoList: WinixModelFilter[];
+}
+
+export interface WinixModelControl extends WinixModelAttribute {
+  controlYn: string;
+  scheduleYn: string;
+}
+
+export interface WinixModelFilter {
+  filterSeq: number;
+  filterName: string;
+  filterNameEn: string;
+  // Hours
+  filterMaxLife: number;
 }
 
 export interface WinixModelAttribute {

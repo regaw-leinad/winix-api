@@ -5,7 +5,9 @@ import {
 import { WinixAccount, WinixExistingAuth } from './account/winix-account';
 import { RefreshTokenExpiredError, WinixAuth, WinixAuthResponse } from './account/winix-auth';
 import { WinixDevice } from './account/winix-device';
-import { WinixModel, WinixModelAttribute, WinixModelGroup } from './account/winix-model';
+import {
+  WinixModel, WinixModelAttribute, WinixModelControl, WinixModelFilter, WinixModelGroup,
+} from './account/winix-model';
 import { WinixClient } from './client';
 import { MobileSessionInvalidError, NoDataError, RateLimitError, UpstreamUnavailableError } from './error';
 
@@ -14,6 +16,8 @@ export {
   WinixModelGroup,
   WinixModel,
   WinixModelAttribute,
+  WinixModelControl,
+  WinixModelFilter,
   Attribute,
   WinixAccount,
   WinixExistingAuth,

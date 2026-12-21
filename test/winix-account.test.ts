@@ -70,8 +70,9 @@ describe('WinixAccount.getModelCatalog', () => {
       controlInfoList: [{
         attrId: 'A16', attrNm: 'Display Brightness', attrEnm: 'Display Brightness',
         attrVal: '100:100%/70:70%/30:30%/0:OFF', attrEval: '100:100%/70:70%/30:30%/0:OFF',
-        min: '', max: '', interval: '',
+        min: '', max: '', interval: '', controlYn: 'Y', scheduleYn: 'Y',
       }],
+      filterInfoList: [{ filterSeq: 1, filterName: 'HEPA Filter', filterNameEn: 'HEPA Filter', filterMaxLife: 6480 }],
       sensorInfoList: [{
         attrId: 'S04', attrNm: 'Dust Sensor PM2.5 Value', attrEnm: 'Dust Sensor PM2.5 Value',
         attrVal: '35:Good/55:Fair/150:Poor/200:Very Poor', attrEval: '35:Good/55:Fair/150:Poor/200:Very Poor',
