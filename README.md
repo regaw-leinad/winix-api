@@ -61,6 +61,9 @@ const devices = await account.getDevices();
 
 // Get the Cognito identity id (required to build a WinixClient)
 const identityId = account.getIdentityId();
+
+// Get Winix's model catalog: the attributes each model lists and their value labels
+const modelGroups = await account.getModelCatalog();
 ```
 
 ### Interacting with a Device
@@ -72,7 +75,7 @@ more often than every 90 seconds. After a `RateLimitError`, stop requesting that
 `retryAfterMs`, since requests during the block extend it.
 
 ```typescript
-import { Airflow, AirQuality, Mode, Plasmawave, Power, WinixClient } from 'winix-api';
+import { Airflow, AirQuality, Attribute, Mode, Plasmawave, Power, WinixClient } from 'winix-api';
 
 const client = new WinixClient(account.getIdentityId());
 const deviceId = 'ABCDEF012345_abcde01234';
@@ -123,6 +126,17 @@ console.log('plasmawave on?:', plasma === Plasmawave.On);
 
 // Set to off
 await client.setPlasmawave(deviceId, Plasmawave.Off);
+```
+
+#### Get the full status
+
+One request returns everything the device reports. `attributes` holds the raw Winix codes, so you can tell what a
+model supports from what it sends.
+
+```typescript
+const status = await client.getDeviceStatus(deviceId);
+console.log('power:', status.power, 'aqi:', status.aqi, 'pm2.5:', status.pm25);
+console.log('has display light?:', Attribute.Brightness in status.attributes);
 ```
 
 #### Get the Ambient Light

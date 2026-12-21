@@ -1,15 +1,24 @@
 import {
-  Airflow, AirQuality, Brightness, ChildLock, DeviceCapabilities,
+  Airflow, AirQuality, Attribute, Brightness, ChildLock, DeviceCapabilities,
   DeviceStatus, Mode, Plasmawave, PollutionLamp, Power, Timer, UV,
 } from './device';
 import { WinixAccount, WinixExistingAuth } from './account/winix-account';
 import { RefreshTokenExpiredError, WinixAuth, WinixAuthResponse } from './account/winix-auth';
 import { WinixDevice } from './account/winix-device';
+import {
+  WinixModel, WinixModelAttribute, WinixModelControl, WinixModelFilter, WinixModelGroup,
+} from './account/winix-model';
 import { WinixClient } from './client';
 import { MobileSessionInvalidError, NoDataError, RateLimitError, UpstreamUnavailableError } from './error';
 
 export {
   WinixDevice,
+  WinixModelGroup,
+  WinixModel,
+  WinixModelAttribute,
+  WinixModelControl,
+  WinixModelFilter,
+  Attribute,
   WinixAccount,
   WinixExistingAuth,
   WinixAuth,

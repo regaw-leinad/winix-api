@@ -3,6 +3,7 @@ export enum Attribute {
   Power = 'A02',
   Mode = 'A03',
   Airflow = 'A04',
+  AQI = 'A05',
   Plasmawave = 'A07',
   ChildLock = 'A08',
   PollutionLamp = 'A09',
@@ -12,12 +13,20 @@ export enum Attribute {
   Timer = 'A15',
   Brightness = 'A16',
   FilterHours = 'A21',
+  Filter2Hours = 'A22',
+  Filter3Hours = 'A23',
 
   // Sensor attributes
+  PM1Level = 'S01',
+  PM1 = 'S02',
+  PM25Level = 'S03',
   PM25 = 'S04',
+  PM10Level = 'S05',
+  PM10 = 'S06',
   AirQuality = 'S07',
   AirQValue = 'S08',
-  AmbientLight = 'S14'
+  AmbientLight = 'S14',
+  AirPurificationIndex = 'S18'
 }
 
 export type AttributeValue = string;
@@ -88,8 +97,10 @@ export interface DeviceStatus {
   mode: Mode;
   airflow: Airflow;
   filterHours: number;
+  attributes: Record<string, string>;
 
   // Optional attributes (model-dependent)
+  aqi?: string;
   airQuality?: AirQuality;
   plasmawave?: Plasmawave;
   ambientLight?: number;
@@ -100,8 +111,10 @@ export interface DeviceStatus {
   timer?: Timer;
   filterDoor?: string;
   filterDetect?: string;
+  pm25Level?: number;
   pm25?: number;
   airQValue?: number;
+  airPurificationIndex?: number;
 }
 
 export class DeviceCapabilities {
