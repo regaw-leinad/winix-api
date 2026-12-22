@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import axios, { AxiosError, AxiosHeaders } from 'axios';
 import { WinixClient, RateLimitError, NoDataError, UpstreamUnavailableError, Power } from '../src';
 import { WINIX_APP } from '../src/winix-app';
+import { REQUEST_TIMEOUT_MS } from '../src/http';
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
@@ -137,6 +138,12 @@ describe('WinixClient', () => {
       await client.setPower(DEVICE_ID, '1' as any);
       expect(sentUserAgent()).toBe(WINIX_APP.userAgent);
     });
+
+    it('gives up on a request Winix leaves hanging', async () => {
+      mockedAxiosGet.mockResolvedValue(mockSetResponse);
+      await client.setPower(DEVICE_ID, '1' as any);
+      expect(mockedAxiosGet.mock.calls[0][1]?.timeout).toBe(REQUEST_TIMEOUT_MS);
+    });
   });
 
   describe('getDeviceStatus', () => {
@@ -200,6 +207,13 @@ describe('WinixClient', () => {
         aqi: '01', plasmawave: '1', childLock: '0', brightness: '70',
         pm25Level: 1, pm25: 5, ambientLight: 218, airPurificationIndex: 98,
       });
+    });
+
+    it('reports CO2 and fan RPM on the purifiers that send them', async () => {
+      mockedAxiosGet.mockResolvedValue(statusResponse({ A02: '1', A03: '01', A04: '01', A21: '0', S15: '820', S17: '612' }));
+      const status = await client.getDeviceStatus(DEVICE_ID);
+      expect(status.fanRpm).toBe(820);
+      expect(status.co2).toBe(612);
     });
 
     it('reports AQI as sent, without mapping it to air quality', async () => {
