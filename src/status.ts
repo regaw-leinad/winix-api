@@ -31,6 +31,8 @@ const FIELDS: Field[] = [
   field(Attribute.AirQValue, 'airQValue', parseFloat),
   field(Attribute.PM25Level, 'pm25Level', parseFloat),
   field(Attribute.AirPurificationIndex, 'airPurificationIndex', int),
+  field(Attribute.FanRPM, 'fanRpm', int),
+  field(Attribute.CO2, 'co2', int),
 ];
 
 export function parseStatusAttributes(attributes: Record<string, string>): Partial<DeviceStatus> {

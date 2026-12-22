@@ -26,6 +26,8 @@ export enum Attribute {
   AirQuality = 'S07',
   AirQValue = 'S08',
   AmbientLight = 'S14',
+  FanRPM = 'S15',
+  CO2 = 'S17',
   AirPurificationIndex = 'S18'
 }
 
@@ -115,6 +117,9 @@ export interface DeviceStatus {
   pm25?: number;
   airQValue?: number;
   airPurificationIndex?: number;
+  fanRpm?: number;
+  /** In ppm. */
+  co2?: number;
 }
 
 export class DeviceCapabilities {
