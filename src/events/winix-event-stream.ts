@@ -40,13 +40,21 @@ export interface WinixEventStreamOptions {
   connect?: WinixMqttConnect;
 }
 
-interface WinixEventStreamEvents {
-  event: [event: WinixEvent];
-  close: [error?: Error];
+type EventListener = (event: WinixEvent) => void;
+type CloseListener = (error?: Error) => void;
+
+// Declared here rather than with EventEmitter's type parameter, which older @types/node don't have.
+export interface WinixEventStream {
+  on(event: 'event', listener: EventListener): this;
+  on(event: 'close', listener: CloseListener): this;
+  once(event: 'event', listener: EventListener): this;
+  once(event: 'close', listener: CloseListener): this;
+  off(event: 'event', listener: EventListener): this;
+  off(event: 'close', listener: CloseListener): this;
 }
 
 /** Does not reconnect or replay missed messages. Call connect() again after a close. */
-export class WinixEventStream extends EventEmitter<WinixEventStreamEvents> {
+export class WinixEventStream extends EventEmitter {
   private readonly connectMqtt: WinixMqttConnect;
   private client?: WinixMqttClient;
   private lastError?: Error;
