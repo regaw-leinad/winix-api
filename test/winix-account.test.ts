@@ -107,6 +107,51 @@ describe('WinixAccount.getAwsCredentials', () => {
   });
 });
 
+describe('WinixAccount token refresh', () => {
+  const EXISTING_AUTH = { username: 'u@example.com', refreshToken: 'refresh-token', userId: 'user-sub-123' };
+  const MINUTE = 60_000;
+
+  async function accountExpiringIn(ms: number) {
+    const { WinixAuth } = await import('../src/account/winix-auth');
+    const refresh = vi.mocked(WinixAuth.refresh);
+    refresh.mockReset();
+    refresh.mockResolvedValue({
+      accessToken: FAKE_JWT,
+      idToken: FAKE_JWT,
+      refreshToken: 'refresh-token',
+      userId: 'user-sub-123',
+      expiresAt: Date.now() + ms,
+    });
+    const account = await WinixAccount.fromExistingAuth(EXISTING_AUTH);
+    refresh.mockClear();
+    return { account, refresh };
+  }
+
+  it('keeps a token that has plenty of time left', async () => {
+    const { account, refresh } = await accountExpiringIn(30 * MINUTE);
+
+    await account.getDevices();
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a token that is about to expire', async () => {
+    const { account, refresh } = await accountExpiringIn(5 * MINUTE);
+
+    await account.getDevices();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes a token that expired a moment ago', async () => {
+    const { account, refresh } = await accountExpiringIn(-MINUTE);
+
+    await account.getDevices();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('WinixAccount.getModelCatalog', () => {
   const C710_GROUP = {
     modelGroupId: 'C710_US',

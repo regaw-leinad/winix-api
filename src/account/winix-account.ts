@@ -194,7 +194,7 @@ export class WinixAccount {
    * Mark as expired if it's within 10 minutes of expiring.
    */
   private isExpired(): boolean {
-    return !this.auth.accessToken || this.auth.expiresAt <= (Date.now() - TOKEN_EXPIRY_BUFFER);
+    return !this.auth.accessToken || this.auth.expiresAt - TOKEN_EXPIRY_BUFFER <= Date.now();
   }
 
   /**
