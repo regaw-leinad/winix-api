@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
-import { connectAsync } from 'mqtt';
 import { WinixAwsCredentials } from '../account/winix-aws-credentials';
 import { signIotWebsocketUrl } from './iot-url';
+import { connectMqtt } from './mqtt-connect';
 import { eventTopics, parseWinixEvent, WinixEvent } from './winix-event';
 
 const DEFAULT_KEEPALIVE_SECONDS = 30;
@@ -64,7 +64,7 @@ export class WinixEventStream extends EventEmitter {
     if (!options.clientInstanceId) {
       throw new Error('WinixEventStream requires a non-empty clientInstanceId');
     }
-    this.connectMqtt = options.connect ?? ((url, mqttOptions) => connectAsync(url, mqttOptions) as Promise<WinixMqttClient>);
+    this.connectMqtt = options.connect ?? connectMqtt;
   }
 
   get connected(): boolean {
